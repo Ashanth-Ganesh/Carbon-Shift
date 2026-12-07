@@ -1,0 +1,3 @@
+job_id,workload_type,earliest_start_utc,deadline_utc,duration_minutes,allowed_regions,default_region,power_kw,max_cost_usd,data_residency,max_deferral_minutes
+demo-upload-01,batch,2025-03-03T02:15:00Z,2025-03-03T10:00:00Z,90,eastus|westus|southcentralus,eastus,0.18,0.18,US,240
+demo-upload-02,analytics,2025-03-03T07:00:00Z,2025-03-03T13:00:00Z,120,westus|southcentralus,southcentralus,0.31,0.40,US,180

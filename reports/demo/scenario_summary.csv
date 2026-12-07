@@ -1,0 +1,5 @@
+scenario,jobs,paired_jobs,feasible_jobs,feasibility_pct,estimated_emissions_g,estimated_reduction_pct,estimated_cost_usd,cost_delta_usd,mean_delay_hours,constraint_violations,scoring
+baseline,120,96,96,80.0,17547.841975,0.0,34.876000000000005,0.0,0.0,0,held-out grid observations
+time_only,120,96,96,80.0,16632.81565,5.2144664073429405,34.876000000000005,0.0,1.6041666666666667,0,held-out grid observations
+region_only,120,96,113,94.16666666666667,14672.330575,16.386695321833155,35.23100000000001,0.355000000000004,0.0,0,held-out grid observations
+combined,120,96,113,94.16666666666667,13981.856175,20.3215062289732,35.34100000000001,0.4650000000000034,1.0265486725663717,0,held-out grid observations

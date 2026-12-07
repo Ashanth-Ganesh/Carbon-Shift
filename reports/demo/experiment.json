@@ -1,0 +1,10 @@
+{
+  "current_jobs": 120,
+  "forecast_sha256": "772ebe980d4704467cec94863e558a782fa82f6117b53eb03019d98e6b2132f2",
+  "holdout_completed": true,
+  "holdout_origins": 8,
+  "jobs": 120,
+  "provider": "demo",
+  "seed": 42,
+  "uses_custom_jobs": false
+}

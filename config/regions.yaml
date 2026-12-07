@@ -1,0 +1,16 @@
+# Representative grid proxies, not Azure facility or balancing-authority claims.
+westus:
+  zone: US-CAL-CISO
+  label: West US
+  residency: US
+  assumption: California ISO proxy for the California cloud region.
+southcentralus:
+  zone: US-TEX-ERCO
+  label: South Central US
+  residency: US
+  assumption: ERCOT proxy for the Texas cloud region.
+eastus:
+  zone: US-MIDA-PJM
+  label: East US
+  residency: US
+  assumption: PJM proxy for the Virginia cloud region.

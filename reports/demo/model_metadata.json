@@ -1,0 +1,88 @@
+{
+  "forecast_hours": 24,
+  "freshness_clock": "synthetic simulation",
+  "issue": "2025-03-03T00:00:00+00:00",
+  "metric_rows": 12,
+  "provider": "demo",
+  "requested_provider": "demo",
+  "retrieved_at_utc": "2025-03-03T00:00:00+00:00",
+  "test_rows_with_actual": 576,
+  "warnings": [],
+  "zones": {
+    "US-CAL-CISO": {
+      "feature_order": [
+        "hour_sin",
+        "hour_cos",
+        "day_of_week",
+        "month",
+        "lag_1",
+        "lag_3",
+        "lag_6",
+        "lag_24",
+        "mean_6",
+        "mean_24",
+        "std_24"
+      ],
+      "max_depth": 2,
+      "method": "xgboost",
+      "model_path": "models/xgboost-fad2c8ab67377724.json",
+      "model_version": "xgboost-fad2c8ab67377724",
+      "observed_samples": 1344,
+      "preprocessing": "UTC hourly grid; missing actuals kept missing; recursive lag predictions",
+      "seed": 42,
+      "train_end_exclusive": "2025-02-14T04:00:00+00:00",
+      "training_cutoff": "2025-03-02T23:00:00+00:00",
+      "validation_end_exclusive": "2025-02-22T14:00:00+00:00"
+    },
+    "US-MIDA-PJM": {
+      "feature_order": [
+        "hour_sin",
+        "hour_cos",
+        "day_of_week",
+        "month",
+        "lag_1",
+        "lag_3",
+        "lag_6",
+        "lag_24",
+        "mean_6",
+        "mean_24",
+        "std_24"
+      ],
+      "max_depth": 2,
+      "method": "xgboost",
+      "model_path": "models/xgboost-d87d3d600d1a168a.json",
+      "model_version": "xgboost-d87d3d600d1a168a",
+      "observed_samples": 1344,
+      "preprocessing": "UTC hourly grid; missing actuals kept missing; recursive lag predictions",
+      "seed": 42,
+      "train_end_exclusive": "2025-02-14T04:00:00+00:00",
+      "training_cutoff": "2025-03-02T23:00:00+00:00",
+      "validation_end_exclusive": "2025-02-22T14:00:00+00:00"
+    },
+    "US-TEX-ERCO": {
+      "feature_order": [
+        "hour_sin",
+        "hour_cos",
+        "day_of_week",
+        "month",
+        "lag_1",
+        "lag_3",
+        "lag_6",
+        "lag_24",
+        "mean_6",
+        "mean_24",
+        "std_24"
+      ],
+      "max_depth": 4,
+      "method": "xgboost",
+      "model_path": "models/xgboost-0fbd96465b63a141.json",
+      "model_version": "xgboost-0fbd96465b63a141",
+      "observed_samples": 1344,
+      "preprocessing": "UTC hourly grid; missing actuals kept missing; recursive lag predictions",
+      "seed": 42,
+      "train_end_exclusive": "2025-02-14T04:00:00+00:00",
+      "training_cutoff": "2025-03-02T23:00:00+00:00",
+      "validation_end_exclusive": "2025-02-22T14:00:00+00:00"
+    }
+  }
+}

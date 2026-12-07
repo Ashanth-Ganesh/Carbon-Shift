@@ -1,0 +1,7 @@
+forecast_hours: 24
+scheduling_step_minutes: 60
+seed: 42
+history_days: 42
+max_age_hours: 6
+provider_requests_per_minute: 30
+fallback_to_demo: true

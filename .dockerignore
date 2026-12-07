@@ -1,0 +1,13 @@
+.git
+.venv
+.uv-cache
+.mpl-cache
+.env
+infra
+azure_functions
+dist
+data/raw
+data/curated
+reports/live
+**/__pycache__
+**/local.settings.json

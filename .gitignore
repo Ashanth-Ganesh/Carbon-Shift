@@ -153,6 +153,16 @@ activemq-data/
 .env
 .envrc
 .venv
+.uv-cache/
+.mpl-cache/
+pytest-cache-files-*/
+data/raw/
+data/curated/
+reports/*
+!reports/demo/
+azure_functions/local.settings.json
+infra/*.compiled.json
+infra/*.private.json
 env/
 venv/
 ENV/

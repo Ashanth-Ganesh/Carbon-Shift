@@ -1,0 +1,14 @@
+profiles:
+  batch: {power_kw: 0.18}
+  analytics: {power_kw: 0.31}
+  render: {power_kw: 0.46}
+regions:
+  westus:
+    overhead_usd: 0.004
+    hourly_usd: {batch: 0.094, analytics: 0.176, render: 0.28}
+  southcentralus:
+    overhead_usd: 0.002
+    hourly_usd: {batch: 0.086, analytics: 0.162, render: 0.26}
+  eastus:
+    overhead_usd: 0.003
+    hourly_usd: {batch: 0.09, analytics: 0.168, render: 0.27}
