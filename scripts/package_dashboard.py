@@ -4,11 +4,14 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ("__init__", "artifacts", "config", "experiments", "models", "scheduling", "storage", "workloads")
+MODULES = (
+    "__init__", "accounts", "artifacts", "config", "experiments", "models", "scheduling", "storage",
+    "uploads", "workloads",
+)
 REPORTS = (
     "baseline_vs_optimized.png", "cost_carbon_pareto.png", "experiment.json", "forecast.csv",
     "forecast_metrics.csv", "historical_vs_forecast.png", "history.csv", "model_metadata.json",
-    "pareto_candidates.csv", "recommendations.csv", "scenario_summary.csv",
+    "model_comparison.csv", "pareto_candidates.csv", "recommendations.csv", "scenario_summary.csv",
 )
 
 
@@ -22,7 +25,8 @@ def package(out: Path) -> Path:
 
     out.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(out, "w", ZIP_DEFLATED) as archive:
-        archive.write(ROOT / "dashboard/app.py", "dashboard/app.py")
+        for name in ("dashboard/app.py", "dashboard/workspace.py"):
+            archive.write(ROOT / name, name)
         archive.write(ROOT / "dashboard/requirements.txt", "requirements.txt")
         archive.write(ROOT / ".streamlit/config.toml", ".streamlit/config.toml")
         for module in MODULES:

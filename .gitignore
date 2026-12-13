@@ -158,6 +158,7 @@ activemq-data/
 pytest-cache-files-*/
 data/raw/
 data/curated/
+data/dashboard-data/
 reports/*
 !reports/demo/
 azure_functions/local.settings.json

@@ -14,6 +14,18 @@ Each zone uses an hourly UTC grid with missing observations kept missing. XGBoos
 
 The XGBoost pooled MAE was about 18.6% below the seasonal baseline on these synthetic observations. Per-zone results and all predictions are in [forecast metrics](../reports/demo/forecast_metrics.csv) and [held-out predictions](../reports/demo/forecast_predictions.csv). The [forecast chart](../reports/demo/historical_vs_forecast.png) shows the next-day forecast after the final synthetic observations.
 
+### Regression model comparison
+
+All three regressors used the same calendar and lag features, chronological holdout, and recursive 24-hour horizons. Linear Regression and Random Forest use median imputation fitted on the pre-holdout period. XGBoost uses its native missing-value support. The Random Forest benchmark uses 100 trees, depth 8, and a minimum of three samples per leaf.
+
+| Model | Targets | Pooled MAE | Pooled RMSE |
+|---|---:|---:|---:|
+| Linear Regression | 576 | 17.21 | 21.25 |
+| Random Forest | 576 | 19.77 | 23.95 |
+| Gradient Boosting (XGBoost) | 576 | 18.01 | 22.46 |
+
+Linear Regression led the synthetic holdout. CarbonShift uses XGBoost for the deployed forecast artifacts because it can model nonlinear interactions among time and recent intensity, and it provides a portable native model format for CPU inference. The benchmark makes that trade-off visible and supports revisiting the choice with real grid data. [Per-zone and pooled results](../reports/demo/model_comparison.csv)
+
 ### Held-out schedule outcomes
 
 Each test origin schedules jobs using its frozen forecast. After choosing the slots, a second pass looks up held-out hourly actuals and re-integrates each selected slot. There were 120 seeded jobs and 96 comparable jobs with a score under every policy.

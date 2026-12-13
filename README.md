@@ -30,6 +30,12 @@ ruff check .
 
 Supply a workload file with `python -m carbonshift.cli experiment --jobs data/demo/jobs.csv`. This uses the supplied jobs for current recommendations and runs the same seeded holdout experiment. See the [data dictionary](docs/data-dictionary.md) for fields.
 
+## Accounts, CSV uploads, and model comparison
+
+Open **Login**, select **Create an account**, and enter a username, an email address, and a password of at least 12 characters. Use those three fields to sign in. **Data Upload** accepts UTF-8 CSVs up to 5 MB and shows a confirmation, the account's upload history, and a table preview. Local workspaces save files under `data/dashboard-data/`. The Azure option uses a private Blob container and invite-based account creation. [Azure workspace configuration](docs/dashboard-hosting.md#enable-the-private-workspace)
+
+**Machine Learning Overview** compares Linear Regression, Random Forest, and Gradient Boosting (XGBoost) on shared 24-hour holdouts. Run `python -m carbonshift.cli train` to regenerate the table. [Forecast evaluation](docs/model-evaluation.md)
+
 ## Ingest real grid data
 
 Copy `.env.example` to `.env`. Set `DATA_PROVIDER=electricity_maps` and add a valid `ELECTRICITY_MAPS_API_KEY`. Run the ingest command without a provider override, then repeat training and the experiment. Select **Electricity Maps** when a live report exists. Zone access depends on your key. Valid live zones are retained when coverage is partial. If all live zones fail or are stale, a source-labeled synthetic fallback runs by default. Set `FALLBACK_TO_DEMO=false` to return an error instead. Generated live files stay local and Git-ignored. [Electricity Maps API v5](https://app.electricitymaps.com/docs/reference/sustainability/carbon-intensity)

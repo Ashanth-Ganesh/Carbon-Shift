@@ -12,8 +12,12 @@ from carbonshift.config import load_settings
 from carbonshift.experiments import current_recommendations, summarize
 from carbonshift.scheduling import reduction_pct
 from carbonshift.workloads import read_jobs
+from dashboard.workspace import login_page, upload_page
 
-PAGES = ["Overview", "Grid Intelligence", "Recommendations", "Experiments", "Data & Assumptions"]
+PAGES = [
+    "Overview", "Grid Intelligence", "Recommendations", "Experiments", "Machine Learning Overview",
+    "Data & Assumptions", "Login", "Data Upload",
+]
 SCENARIOS = {
     "baseline": "Baseline",
     "time_only": "Time shift",
@@ -218,17 +222,78 @@ def assumptions_page(settings, metadata: dict):
     st.json(metadata, expanded=False)
 
 
+def machine_learning_page(report: Path):
+    comparisons = {
+        "linear_regression": ("Linear Regression", "A simple baseline that fits one linear relationship."),
+        "random_forest": ("Random Forest", "Averages independently trained trees to model nonlinear patterns."),
+        "xgboost": ("Gradient Boosting (XGBoost)", "Adds trees sequentially to correct earlier prediction errors."),
+    }
+    st.caption("All three models forecast the same 24-hour windows using the same chronological split.")
+    columns = st.columns(3)
+    for column, (label, detail) in zip(columns, comparisons.values(), strict=True):
+        with column:
+            with st.container(border=True):
+                st.markdown(f"**{label}**")
+                st.write(detail)
+
+    st.subheader("Held-out comparison")
+    if not (report / "model_comparison.csv").is_file():
+        st.info("Run the training command to generate a comparison for this dataset.")
+        return
+    data = read(report, "model_comparison")
+    pooled = data[data.zone_id == "pooled"].set_index("model")
+    if pooled.empty:
+        st.info("This dataset has too little history for a three-model comparison.")
+        return
+    labels = {key: value[0] for key, value in comparisons.items()}
+    zones = ["pooled", *sorted(set(data.zone_id) - {"pooled"})]
+    scope = st.selectbox("Evaluation scope", zones,
+                         format_func=lambda value: "All evaluated zones" if value == "pooled" else value)
+    metrics = (data[data.zone_id == scope].assign(model=lambda frame: frame.model.map(labels))
+               .rename(columns={"model": "Model", "samples": "Targets", "mae": "MAE", "rmse": "RMSE"}))
+    st.dataframe(metrics[["Model", "Targets", "MAE", "RMSE"]].round(2), hide_index=True, width="stretch")
+    st.caption("Mean absolute error (MAE) and root mean squared error (RMSE) are in g CO₂e/kWh. Lower is better.")
+    download(data, "Download model comparison", "model_comparison.csv")
+
+    st.subheader("Why we chose Gradient Boosting")
+    best = pooled.mae.idxmin()
+    boosted = pooled.loc["xgboost"]
+    if best == "xgboost":
+        st.write(f"XGBoost had the lowest pooled MAE at {boosted.mae:.2f} g CO₂e/kWh on this dataset.")
+    else:
+        leader = pooled.loc[best]
+        st.write(
+            f"{labels[best]} led this dataset on pooled MAE at {leader.mae:.2f} g CO₂e/kWh. "
+            f"XGBoost reached {boosted.mae:.2f} g CO₂e/kWh."
+        )
+    st.write(
+        "The scheduler uses CPU XGBoost because its shallow boosted trees can learn interactions "
+        "between hour of day and recent intensity. Its native model export keeps forecasts reproducible. "
+        "We track all three models so that the choice can be reassessed when the data changes."
+    )
+
+
 def main():
     st.set_page_config(page_title="CarbonShift", page_icon="⚡", layout="wide")
     settings = load_settings()
+    with st.sidebar:
+        st.title("CarbonShift")
+        page = st.radio("Navigate", PAGES, label_visibility="collapsed")
+    if page == "Login":
+        st.title(page)
+        login_page(settings)
+        return
+    if page == "Data Upload":
+        st.title(page)
+        upload_page(settings)
+        return
+
     available = [name for name in ("demo", "live") if (settings.report_root / name / "experiment.json").exists()]
     if not available:
         st.title("CarbonShift")
         st.info("Run ingest, train and experiment to build the dashboard evidence. See README.md.")
         return
     with st.sidebar:
-        st.title("CarbonShift")
-        page = st.radio("Navigate", PAGES, label_visibility="collapsed")
         source = st.selectbox("Dataset", available, index=available.index("live") if "live" in available
                               and settings.provider == "electricity_maps" else 0,
                               format_func=lambda value: "Synthetic demo" if value == "demo" else "Electricity Maps")
@@ -253,6 +318,9 @@ def main():
         return
     if page == "Data & Assumptions":
         assumptions_page(settings, metadata)
+        return
+    if page == "Machine Learning Overview":
+        machine_learning_page(report)
         return
     if experiment["forecast_sha256"] != hashlib.sha256((report / "forecast.csv").read_bytes()).hexdigest():
         st.warning("The forecast changed. Run the experiment command to refresh schedules.")

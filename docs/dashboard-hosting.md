@@ -26,3 +26,13 @@ az webapp deploy --resource-group $group --subscription $subscription --name $da
 ```
 
 Azure builds the Python requirements from the source ZIP. The app uses HTTPS and Streamlit's WebSocket connection. The Free F1 tier is intended for demos and has daily compute limits. [Azure Python deployment](https://learn.microsoft.com/en-us/azure/app-service/quickstart-python) · [App Service Free tier](https://azure.microsoft.com/en-us/pricing/details/app-service/linux/)
+
+## Enable the private workspace
+
+The optional workspace adds the private `dashboard-data` container to the existing storage account in `rg-carbonshift-dev`. The App Service system-assigned identity receives Storage Blob Data Contributor on that container. Each account can preview its own uploads, and the account records store salted scrypt password hashes. Hosted account creation uses a shared invite code of at least 16 characters. Sign-in checks the supplied email against the account record. [Azure container-level permissions](https://learn.microsoft.com/en-us/azure/storage/common/storage-auth-aad-rbac-cli)
+
+After approval, set `enablePrivateWorkspace=true` and supply a confidential `workspaceInviteCode` using an ignored parameter file such as `infra/dashboard.private.json`. Keep the workspace enabled when redeploying an enabled app. Deploy the infrastructure before uploading the dashboard ZIP. On Azure App Service, the workspace defaults to disabled until the explicit Blob settings are applied.
+
+Azure validation and what-if confirm the planned dashboard update, the private container, and the role assignment scoped to that container. The updated package and local upload flow passed verification. Live Blob upload verification follows the approved deployment.
+
+For an example month with 1 GB stored, 1,000 writes, 10,000 reads, and 1 GB of intercontinental transfer between Sweden Central and North Central US, the estimated added cost is about **$0.08** before any additional list requests. Actual costs follow usage. [Blob Storage pricing](https://azure.microsoft.com/en-us/pricing/details/storage/blobs/) · [Bandwidth pricing](https://azure.microsoft.com/en-us/pricing/details/bandwidth/)

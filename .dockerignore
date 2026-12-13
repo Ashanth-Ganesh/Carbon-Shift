@@ -8,6 +8,7 @@ azure_functions
 dist
 data/raw
 data/curated
+data/dashboard-data
 reports/live
 **/__pycache__
 **/local.settings.json

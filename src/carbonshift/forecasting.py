@@ -4,7 +4,11 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error
+from sklearn.pipeline import make_pipeline
 from xgboost import XGBRegressor
 
 from carbonshift.config import Settings
@@ -17,6 +21,7 @@ FEATURES = [
     *[f"lag_{offset}" for offset in LAGS], "mean_6", "mean_24", "std_24",
 ]
 METHODS = ("persistence", "seasonal", "xgboost")
+COMPARISON_MODELS = ("linear_regression", "random_forest", "xgboost")
 MIN_HOURS = 14 * 24
 HOUR = pd.Timedelta(hours=1)
 
@@ -36,7 +41,9 @@ def features(history: pd.Series) -> pd.DataFrame:
     return values[FEATURES]
 
 
-def forecast(history: pd.Series, origin: pd.Timestamp, horizon: int, model=None) -> pd.DataFrame:
+def forecast(
+    history: pd.Series, origin: pd.Timestamp, horizon: int, model=None, *, prediction_column: str = "xgboost",
+) -> pd.DataFrame:
     """Predict from one issue time with no actual data at or after that time."""
     known = history.loc[history.index < origin].dropna()
     if known.empty:
@@ -52,7 +59,7 @@ def forecast(history: pd.Series, origin: pd.Timestamp, horizon: int, model=None)
         for stamp in stamps:
             row = features(series.loc[:stamp]).iloc[[-1]]
             series.loc[stamp] = max(0.0, float(model.predict(row)[0]))
-        result["xgboost"] = series.loc[stamps]
+        result[prediction_column] = series.loc[stamps]
     result.index.name = "forecast_for_utc"
     return result
 
@@ -70,7 +77,9 @@ def fit(history: pd.Series, depth: int, seed: int) -> XGBRegressor:
     return model.fit(features(history).loc[labels.index], labels)
 
 
-def backtest(history: pd.Series, start: int, end: int, model=None) -> pd.DataFrame:
+def backtest(
+    history: pd.Series, start: int, end: int, model=None, *, prediction_column: str = "xgboost",
+) -> pd.DataFrame:
     """Issue a 24-hour forecast at each daily origin and join actuals afterward."""
     windows = []
     for offset in range(start, end - 23, 24):
@@ -78,30 +87,53 @@ def backtest(history: pd.Series, start: int, end: int, model=None) -> pd.DataFra
         past = history.iloc[:offset]
         if pd.isna(past.iloc[-1]):
             continue
-        predictions = forecast(past, origin, 24, model)
+        predictions = forecast(past, origin, 24, model, prediction_column=prediction_column)
         predictions["actual"] = history.reindex(predictions.index)
         predictions["issued_at_utc"] = origin
         windows.append(predictions.reset_index())
     if not windows:
-        return pd.DataFrame(columns=["forecast_for_utc", "actual", "issued_at_utc", *METHODS])
+        return pd.DataFrame(columns=[
+            "forecast_for_utc", "actual", "issued_at_utc", "persistence", "seasonal", prediction_column,
+        ])
     return pd.concat(windows, ignore_index=True)
 
 
-def metrics_for(predictions: pd.DataFrame) -> pd.DataFrame:
+def metrics_for(predictions: pd.DataFrame, methods=METHODS) -> pd.DataFrame:
     """Compare methods on identical zone and target rows."""
     rows = []
     if not predictions.empty:
         for scope, frame in [*predictions.groupby("zone_id"), ("pooled", predictions)]:
-            samples = frame.dropna(subset=["actual", *METHODS])
+            samples = frame.dropna(subset=["actual", *methods])
             if samples.empty:
                 continue
-            for model in METHODS:
+            for model in methods:
                 rows.append({
                     "zone_id": scope, "model": model, "samples": len(samples),
                     "mae": mean_absolute_error(samples.actual, samples[model]),
                     "rmse": root_mean_squared_error(samples.actual, samples[model]),
                 })
     return pd.DataFrame(rows, columns=["zone_id", "model", "samples", "mae", "rmse"])
+
+
+def compare_zone(history: pd.Series, validation_end: int, boosted: pd.DataFrame, seed: int) -> pd.DataFrame:
+    """Use the same feature windows, forecast origins and targets for all three regressors."""
+    timestamps = ["issued_at_utc", "forecast_for_utc"]
+    comparison = boosted[timestamps + ["actual", "zone_id", "xgboost"]].copy()
+    training = history.iloc[:validation_end]
+    labels = training.dropna()
+    inputs = features(training).loc[labels.index]
+    alternatives = {
+        "linear_regression": LinearRegression(),
+        "random_forest": RandomForestRegressor(
+            n_estimators=100, max_depth=8, min_samples_leaf=3, n_jobs=1, random_state=seed,
+        ),
+    }
+    for name, regressor in alternatives.items():
+        model = make_pipeline(SimpleImputer(strategy="median", add_indicator=True), regressor)
+        model.fit(inputs, labels)
+        forecast_rows = backtest(history, validation_end, len(history), model, prediction_column=name)
+        comparison = comparison.merge(forecast_rows[timestamps + [name]], on=timestamps, validate="one_to_one")
+    return comparison
 
 
 def report_directory(settings: Settings, provider: str) -> Path:
@@ -122,7 +154,7 @@ def train(settings: Settings, storage: Storage) -> Path:
         observations.observed_at_utc.max() + HOUR if provider == "demo"
         else pd.Timestamp(manifest["retrieved_at_utc"]).ceil("h")
     )
-    predictions, forecasts, metadata = [], [], {}
+    predictions, forecasts, comparisons, metadata = [], [], [], {}
     for zone, frame in observations.groupby("zone_id"):
         history = (
             frame.set_index("observed_at_utc").intensity_gco2e_kwh.sort_index().asfreq("h").astype(float)
@@ -154,6 +186,7 @@ def train(settings: Settings, storage: Storage) -> Path:
             test["zone_id"] = zone
             test["model_version"] = version + "-holdout"
             predictions.append(test)
+            comparisons.append(compare_zone(history, validation_end, test, settings.seed))
         metadata[zone] = {
             "model_version": version, "method": method, "feature_order": FEATURES, "max_depth": depth,
             "training_cutoff": history.index[-1].isoformat(),
@@ -168,6 +201,8 @@ def train(settings: Settings, storage: Storage) -> Path:
             zone_id=zone, issued_at_utc=issue, model_version=version, forecast_source=method, provider=provider,
         ).reset_index())
     metrics, evaluation = save_forecasts(report, predictions, forecasts)
+    comparison = pd.concat(comparisons, ignore_index=True) if comparisons else pd.DataFrame()
+    metrics_for(comparison, COMPARISON_MODELS).to_csv(report / "model_comparison.csv", index=False)
     (report / "model_metadata.json").write_bytes(json_bytes({
         "provider": provider, "requested_provider": manifest["requested_provider"],
         "warnings": manifest["warnings"], "zones": metadata, "issue": issue.isoformat(),

@@ -14,9 +14,14 @@ class Conflict(RuntimeError):
     """Another writer updated the same object."""
 
 
+class StorageUnavailable(RuntimeError):
+    """An object storage operation failed."""
+
+
 class Storage(Protocol):
     def read(self, key: str) -> tuple[bytes | None, str | None]: ...
     def write(self, key: str, contents: bytes, *, expected: str | None) -> None: ...
+    def list_keys(self, prefix: str) -> list[str]: ...
 
 
 class FileStorage:
@@ -29,6 +34,9 @@ class FileStorage:
         except FileNotFoundError:
             return None, None
         return data, hashlib.sha256(data).hexdigest()
+
+    def list_keys(self, prefix: str) -> list[str]:
+        return [path.relative_to(self.root).as_posix() for path in self.root.glob(prefix + "*") if path.is_file()]
 
     def write(self, key: str, contents: bytes, *, expected: str | None) -> None:
         path = self.root / key
@@ -47,12 +55,13 @@ class FileStorage:
 class BlobStorage:
     """Use managed identity in Functions and developer credentials locally."""
 
-    def __init__(self, url: str, client=None):
+    def __init__(self, url: str, client=None, *, managed_identity: bool = False):
         if client is None:
-            from azure.identity import DefaultAzureCredential
+            from azure.identity import DefaultAzureCredential, ManagedIdentityCredential
             from azure.storage.blob import BlobServiceClient
 
-            client = BlobServiceClient(url, credential=DefaultAzureCredential())
+            credential = ManagedIdentityCredential() if managed_identity else DefaultAzureCredential()
+            client = BlobServiceClient(url, credential=credential)
         self.client = client
 
     def _blob(self, key: str):
@@ -60,25 +69,42 @@ class BlobStorage:
         return self.client.get_blob_client(container=container, blob=blob)
 
     def read(self, key: str) -> tuple[bytes | None, str | None]:
-        from azure.core.exceptions import ResourceNotFoundError
+        from azure.core.exceptions import AzureError, ResourceNotFoundError
 
         try:
             download = self._blob(key).download_blob()
             return download.readall(), download.properties.etag
         except ResourceNotFoundError:
             return None, None
+        except AzureError as error:
+            raise StorageUnavailable("Blob read failed.") from error
 
     def write(self, key: str, contents: bytes, *, expected: str | None) -> None:
         from azure.core import MatchConditions
-        from azure.core.exceptions import ResourceExistsError, ResourceModifiedError
+        from azure.core.exceptions import AzureError, ResourceExistsError, ResourceModifiedError
+        from azure.storage.blob import ContentSettings
 
         options = {}
         if expected is not None:
             options = {"etag": expected, "match_condition": MatchConditions.IfNotModified}
+        if key.endswith(".csv"):
+            options["content_settings"] = ContentSettings(content_type="text/csv; charset=utf-8")
         try:
             self._blob(key).upload_blob(contents, overwrite=expected is not None, **options)
         except (ResourceExistsError, ResourceModifiedError) as exc:
             raise Conflict(key) from exc
+        except AzureError as error:
+            raise StorageUnavailable("Blob write failed.") from error
+
+    def list_keys(self, prefix: str) -> list[str]:
+        from azure.core.exceptions import AzureError
+
+        container, pattern = prefix.split("/", 1)
+        try:
+            blobs = self.client.get_container_client(container).list_blob_names(name_starts_with=pattern)
+            return [f"{container}/{name}" for name in blobs]
+        except AzureError as error:
+            raise StorageUnavailable("Blob listing failed.") from error
 
 
 def update(storage: Storage, key: str, merge: Callable[[bytes | None], bytes]) -> bytes:

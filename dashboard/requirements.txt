@@ -1,4 +1,6 @@
 altair==5.5.0
+azure-identity==1.25.1
+azure-storage-blob==12.28.0
 filelock==3.20.3
 numpy==2.3.5
 pandas==2.3.3
